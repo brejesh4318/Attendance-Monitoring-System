@@ -5,3 +5,4 @@ __pycache__/
 reports/
 .pytest_cache/
 auth_state.json
+downloads/
