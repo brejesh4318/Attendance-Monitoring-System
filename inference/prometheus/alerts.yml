@@ -1,0 +1,40 @@
+# Starter alert rules. Visible at http://localhost:9090/alerts.
+# Thresholds are deliberately simple; tune them once you know your normal baseline.
+groups:
+  - name: vllm
+    rules:
+      - alert: VLLMDown
+        expr: up{job="vllm"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: vLLM metrics endpoint is unreachable
+
+      - alert: VLLMHighTTFT
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket[5m]))) > 2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: p95 time-to-first-token above 2s for 5 minutes
+
+      - alert: VLLMQueueBuildingUp
+        expr: sum(vllm:num_requests_waiting) > 10
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Requests are queueing; server is at capacity
+
+      - alert: VLLMKVCacheNearlyFull
+        expr: max(vllm:kv_cache_usage_perc) > 0.95
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: KV cache above 95%; expect preemptions and latency spikes
+
+      - alert: VLLMPreemptions
+        expr: sum(rate(vllm:num_preemptions_total[5m])) > 0
+        for: 5m
+        labels: {severity: info}
+        annotations:
+          summary: Requests are being preempted (KV cache pressure)
