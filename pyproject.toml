@@ -3,7 +3,7 @@ name = "emis-assistant"
 version = "0.1.0"
 description = "Conversational assistant over Nilgiris EMIS education data"
 requires-python = ">=3.11"
-dependencies = ["playwright", "python-dotenv"]
+dependencies = ["playwright", "python-dotenv", "pandas", "openpyxl", "pandera", "sqlalchemy"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-playwright", "ruff", "mypy", "pre-commit"]
