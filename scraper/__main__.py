@@ -1,17 +1,19 @@
-"""Log in and leave the browser open so you can see / use the page.
+"""Log in to EMIS and download the General Attendance report.
 
-Run:  python run.py        (close the browser window or press Ctrl+C to finish)
+Run:  python -m scraper
+With HEADLESS=false the browser stays open afterwards (close it or press Ctrl+C to finish).
 """
+
 from playwright.sync_api import sync_playwright
 
-from config import settings
-from pages.attendance_page import AttendancePage
-from pages.login_page import LoginPage
+from scraper import settings
+from scraper.pages.attendance_page import AttendancePage
+from scraper.pages.login_page import LoginPage
 
 
-def main():
+def main() -> None:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False, slow_mo=settings.SLOW_MO)
+        browser = p.chromium.launch(headless=settings.HEADLESS, slow_mo=settings.SLOW_MO)
         page = browser.new_page(no_viewport=True)
         login = LoginPage(page)
         login.open()
@@ -27,10 +29,11 @@ def main():
         print("Downloaded:", saved)
         print("On reports page:", page.url)
 
-        try:
-            page.wait_for_event("close", timeout=0)  # wait until the window is closed
-        except KeyboardInterrupt:
-            pass
+        if not settings.HEADLESS:
+            try:
+                page.wait_for_event("close", timeout=0)  # wait until the window is closed
+            except KeyboardInterrupt:
+                pass
         browser.close()
 
 

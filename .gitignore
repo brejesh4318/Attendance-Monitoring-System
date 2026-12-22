@@ -6,3 +6,6 @@ reports/
 .pytest_cache/
 auth_state.json
 downloads/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/

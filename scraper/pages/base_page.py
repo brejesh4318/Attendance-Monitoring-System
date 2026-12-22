@@ -1,5 +1,6 @@
 from playwright.sync_api import Page
-from config import settings
+
+from scraper import settings
 
 
 class BasePage:
