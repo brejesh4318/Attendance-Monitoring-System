@@ -54,6 +54,7 @@ MARKED_STATUS = {
     "Partially Marked Schools": "partially_marked",
     "Un Marked Schools": "unmarked",
     "Please logout and login": "logout_login",
+    "Not Applicable": "not_applicable",  # school not working that day (first seen 2026-12-23)
 }
 
 ABSTRACT_COLUMNS = {

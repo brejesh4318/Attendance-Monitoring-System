@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from dotenv import load_dotenv
 from sqlalchemy import (
     Column,
     Date,
@@ -22,6 +28,11 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection
 
+DEFAULT_DB_URL = "sqlite:///data/emis.db"
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+
+# The tables below are the source of truth for Alembic: change them here, then run
+#   alembic revision --autogenerate -m "what changed"   and review the generated file.
 metadata = MetaData()
 
 # Star schema: one row per school ...
@@ -77,9 +88,45 @@ SCHOOL_COLS = [c.name for c in dim_school.columns if c.name != "last_seen"]
 FACT_COLS = [c.name for c in fact_attendance.columns if c.name != "source_last_updated"]
 
 
+def database_url() -> str:
+    """DATABASE_URL from the environment / .env; used by the ETL and by Alembic."""
+    load_dotenv()
+    return os.getenv("DATABASE_URL", DEFAULT_DB_URL)
+
+
+def make_sqlite_dir(url: str) -> None:
+    """SQLite creates the .db file itself, but not the folder it goes in."""
+    if url.startswith("sqlite:///"):
+        Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+
+
+def alembic_config(url: str | None = None) -> Config:
+    cfg = Config(str(ALEMBIC_INI))
+    if url:
+        cfg.set_main_option("sqlalchemy.url", url)
+    return cfg
+
+
+class SchemaOutOfDate(RuntimeError):
+    pass
+
+
 def get_engine(url: str) -> Engine:
+    """Connect, and refuse to go on unless every migration has been applied.
+
+    Tables are created and changed only by Alembic (`alembic upgrade head`), never here,
+    so the database structure always matches the migration history.
+    """
     engine = create_engine(url)
-    metadata.create_all(engine)  # fine for now; switch to Alembic migrations later
+    head = ScriptDirectory.from_config(alembic_config()).get_current_head()
+    with engine.connect() as conn:
+        current = MigrationContext.configure(conn).get_current_revision()
+    if current != head:
+        engine.dispose()
+        raise SchemaOutOfDate(
+            f"database is at migration {current or '(none)'}, code expects {head}. "
+            "Run:  alembic upgrade head"
+        )
     return engine
 
 

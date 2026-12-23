@@ -3,17 +3,16 @@
 Run:  python -m etl downloads/                      (every .xlsx in the folder)
       python -m etl downloads/12-Student-Marked-Attendance_2026-12-21.xlsx
 DB:   DATABASE_URL in .env, default sqlite:///data/emis.db
+      Create or update the tables first with:  alembic upgrade head
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from datetime import datetime
 from pathlib import Path
 
-from dotenv import load_dotenv
 from sqlalchemy import Engine
 
 from etl import load
@@ -50,15 +49,17 @@ def run_file(engine: Engine, path: Path) -> bool:
 
 
 def main() -> int:
-    load_dotenv()
     ap = argparse.ArgumentParser(prog="python -m etl", description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+", help=".xlsx files or folders")
-    ap.add_argument("--db-url", default=os.getenv("DATABASE_URL", "sqlite:///data/emis.db"))
+    ap.add_argument("--db-url", default=load.database_url())
     args = ap.parse_args()
 
-    if args.db_url.startswith("sqlite:///"):
-        Path(args.db_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
-    engine = load.get_engine(args.db_url)
+    load.make_sqlite_dir(args.db_url)
+    try:
+        engine = load.get_engine(args.db_url)
+    except load.SchemaOutOfDate as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
 
     files = find_files(args.paths)
     if not files:

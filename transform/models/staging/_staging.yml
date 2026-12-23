@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: stg_attendance
+    description: "fact_attendance with a has_marked flag. Internal building block; query the marts instead."
+    columns:
+      - name: marked_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  [fully_marked, partially_marked, unmarked, logout_login, not_applicable]
+      - name: has_marked
+        description: "True when the school fully or partially marked attendance that day."
+  - name: stg_school
+    description: "dim_school, renamed for dbt. Internal building block."
+    columns:
+      - name: udise
+        data_tests: [unique, not_null]

@@ -1,0 +1,127 @@
+version: 2
+
+# These descriptions are the "semantic layer": they are what a person or the AI assistant
+# reads to know what each column means. Keep them exact and in plain English.
+
+models:
+  - name: working_days
+    description: >
+      One row per day that has data. A working day is a day on which at least one school
+      in the district fully or partially marked attendance. Days where no school marked
+      (holidays) have is_working_day = false.
+    columns:
+      - name: attendance_date
+        description: "The day (YYYY-MM-DD)."
+        data_tests: [unique, not_null]
+      - name: schools_reported
+        description: "Number of schools in the EMIS report that day."
+      - name: schools_marked
+        description: "Number of schools that fully or partially marked attendance that day."
+      - name: is_working_day
+        description: "True if schools_marked > 0. Use this to exclude holidays."
+
+  - name: school_daily
+    description: >
+      One row per school per day: school details, marking status, student counts and
+      attendance %. The main table for school-level questions.
+    columns:
+      - name: attendance_date
+        description: "The day (YYYY-MM-DD)."
+        data_tests: [not_null]
+      - name: is_working_day
+        description: "False on holidays (no school in the district marked). Filter on this for averages."
+      - name: udise
+        description: "The school's 11-digit UDISE code. Unique per school; use it to identify a school."
+        data_tests: [not_null]
+      - name: school_name
+        description: "School name as written in EMIS (often upper case, may contain abbreviations like GHS, PUMS)."
+      - name: district
+        description: "Revenue district, e.g. THE NILGIRIS."
+      - name: education_district
+        description: "Education district, e.g. 'THE NILGIRIS (DEE)' (elementary) or 'THE NILGIRIS (DSE)' (secondary)."
+      - name: block
+        description: "Block: Udhagamandalam, Gudalur, Coonoor or Kotagiri."
+      - name: school_type
+        description: "Government, Fully Aided or Partially Aided."
+      - name: category
+        description: "Primary School, Middle School, High School or Higher Secondary School."
+      - name: management
+        description: "Managing body, e.g. School Education Department School."
+      - name: marked_status
+        description: >
+          How the school marked attendance that day: fully_marked (all sections),
+          partially_marked (some sections), unmarked (none), logout_login (EMIS asked the
+          user to log in again; treat as not marked), not_applicable (school not working that day).
+      - name: has_marked
+        description: "True if marked_status is fully_marked or partially_marked."
+      - name: students_total
+        description: "Students in the sections that were marked. 0 when the school did not mark; this is NOT enrolment."
+      - name: students_present
+        description: "Students marked present."
+      - name: students_absent
+        description: "Students marked absent."
+      - name: attendance_pct
+        description: >
+          students_present / students_total * 100, rounded to 1 decimal. NULL when the school
+          did not fully or partially mark (so averages skip it instead of counting 0%).
+      - name: total_sections
+        description: "Class sections in the school."
+      - name: marked_sections
+        description: "Sections whose attendance was marked."
+      - name: unmarked_sections
+        description: "Sections whose attendance was not marked."
+      - name: na_sections
+        description: "Sections not applicable that day (e.g. school closed)."
+
+  - name: block_daily
+    description: >
+      One row per block per working day (holidays excluded). Counts of schools by marking
+      status and block attendance %. Use for 'how is block X doing' questions.
+    columns: &summary_columns
+      - name: attendance_date
+        description: "The working day (YYYY-MM-DD)."
+        data_tests: [not_null]
+      - name: district
+        description: "Revenue district."
+      - name: block
+        description: "Block name (block_daily only)."
+      - name: schools
+        description: "Number of schools."
+      - name: fully_marked_schools
+        description: "Schools that marked every section."
+      - name: partially_marked_schools
+        description: "Schools that marked some sections."
+      - name: unmarked_schools
+        description: "Schools that marked no section."
+      - name: logout_login_schools
+        description: "Schools whose marking failed with EMIS 'please logout and login'."
+      - name: not_working_schools
+        description: "Schools not working that day (status not_applicable)."
+      - name: students_in_marked_sections
+        description: "Sum of students_total over schools that fully or partially marked."
+      - name: students_present
+        description: "Sum of students_present over schools that fully or partially marked."
+      - name: attendance_pct
+        description: >
+          students_present / students_in_marked_sections * 100, rounded to 1 decimal.
+          Weighted by students (a large school counts more than a small one).
+
+  - name: district_daily
+    description: "Same as block_daily, one row per district per working day."
+    columns: *summary_columns
+
+  - name: school_unmarked_streak
+    description: >
+      One row per school: how many working days in a row it has not marked attendance,
+      counting back from the latest working day. Closed days (not_applicable) neither
+      count nor break the streak. Use for 'which schools keep failing to mark' questions.
+    columns:
+      - name: udise
+        description: "The school's UDISE code."
+        data_tests: [unique, not_null]
+      - name: latest_working_day
+        description: "The most recent working day in the data; the streak is counted up to here."
+      - name: last_marked_date
+        description: "Last working day the school fully or partially marked. NULL if never in the data."
+      - name: unmarked_streak_days
+        description: "Consecutive working days (unmarked or logout_login) since last_marked_date. 0 = marked on the latest working day."

@@ -45,8 +45,10 @@ schools_schema = DataFrameSchema(
             error="present + absent must equal total",
         ),
         Check(
-            lambda d: d.marked_sections + d.unmarked_sections + d.na_sections == d.working_sections,
-            error="marked + unmarked + not applicable sections must equal working sections",
+            # Not *working* sections: a closed school has 0 working sections, and all of
+            # its sections are "not applicable" (seen on 2026-12-23).
+            lambda d: d.marked_sections + d.unmarked_sections + d.na_sections == d.total_sections,
+            error="marked + unmarked + not applicable sections must equal total sections",
         ),
         Check(
             lambda d: d.working_sections <= d.total_sections,

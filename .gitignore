@@ -1,4 +1,10 @@
 venv/
+venv-dbt/
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
+logs/
 .env
 __pycache__/
 *.pyc
