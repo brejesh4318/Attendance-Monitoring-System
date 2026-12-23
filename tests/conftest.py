@@ -1,6 +1,7 @@
 import pytest
-from config import settings
-from pages.login_page import LoginPage
+
+from scraper import settings
+from scraper.pages.login_page import LoginPage
 
 
 @pytest.fixture(scope="session")

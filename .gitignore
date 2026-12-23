@@ -1,4 +1,10 @@
 venv/
+venv-dbt/
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
+logs/
 .env
 __pycache__/
 *.pyc
@@ -6,3 +12,7 @@ reports/
 .pytest_cache/
 auth_state.json
 downloads/
+data/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/

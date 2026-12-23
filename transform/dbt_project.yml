@@ -1,0 +1,22 @@
+# dbt turns the raw tables the ETL loads (dim_school, fact_attendance) into clean,
+# documented, tested views. Dashboards and the AI assistant read these views, never the
+# raw tables, so every number uses the same definitions.
+#
+# Run from the project root, after the ETL:
+#   .\venv-dbt\Scripts\dbt.exe build --project-dir transform --profiles-dir transform
+
+name: emis
+version: "1.0"
+config-version: 2
+profile: emis
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+flags:
+  send_anonymous_usage_stats: false # don't send usage data to dbt Labs
+
+models:
+  emis:
+    +materialized: view # always up to date with the latest ETL load; no copy of the data

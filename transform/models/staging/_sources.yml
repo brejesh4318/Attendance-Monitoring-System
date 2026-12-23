@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Tables written by the Python ETL (python -m etl). Created by Alembic migrations."
+    schema: main
+    tables:
+      - name: dim_school
+        description: "One row per school (UDISE code), latest known details."
+        columns:
+          - name: udise
+            data_tests: [unique, not_null]
+      - name: fact_attendance
+        description: "One row per school per day, as reported by the EMIS 'Student Attendance Marked' report."
+        columns:
+          - name: udise
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('raw', 'dim_school')
+                    field: udise
+          - name: attendance_date
+            data_tests: [not_null]
+      - name: etl_runs
+        description: "One row per file the ETL processed, with status ok/failed."

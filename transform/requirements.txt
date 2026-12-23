@@ -1,0 +1,5 @@
+# dbt lives in its own venv (venv-dbt/): dbt-core pins pathspec<0.13, mypy needs >=1.0.
+#   python -m venv venv-dbt
+#   .\venv-dbt\Scripts\python.exe -m pip install -r transform/requirements.txt
+dbt-sqlite==1.10.0
+# Later, for Postgres / Supabase:  dbt-postgres
