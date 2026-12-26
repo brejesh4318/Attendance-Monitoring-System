@@ -1,51 +1,77 @@
-"""Log in to EMIS and download the General Attendance report.
+"""Log in to EMIS, download the General Attendance report and load it into the database.
 
 Run:  python -m scraper
+DB:   DATABASE_URL in .env; create or update the tables first with:  alembic upgrade head
 With HEADLESS=false the browser stays open afterwards (close it or press Ctrl+C to finish).
 """
 
-from playwright.sync_api import sync_playwright
+import sys
+from pathlib import Path
 
+from playwright.sync_api import Page, sync_playwright
+
+from etl import load
+from etl.__main__ import run_file
 from scraper import settings
 from scraper.pages.attendance_page import AttendancePage
 from scraper.pages.login_page import LoginPage
 
 
-def main() -> None:
-    """Run the full scrape: launch browser, log in, download the report.
-
-    Steps: open Chromium -> log in -> go to Reports -> choose Other Reports ->
-    General Attendance -> download the Excel file into ``downloads/``.
-    Browser options (HEADLESS, SLOW_MO) come from ``scraper.settings``.
+def download_report(page: Page) -> Path:
+    """Log in to EMIS and download the General Attendance report.
 
     Args:
-        None.
+        page: An open Playwright ``Page``.
 
     Returns:
-        None. Prints the dashboard URL, the saved file path and the reports
-        URL to the console. When HEADLESS is false, blocks until the browser
-        window is closed or Ctrl+C is pressed.
+        Path: Location of the saved Excel file in ``downloads/``.
 
     Raises:
         playwright.sync_api.TimeoutError / AssertionError: If any step of the
             login or download flow fails to complete in time.
     """
+    login = LoginPage(page)
+    login.open()
+    login.login()
+    print("Logged in:", page.url)
+
+    attendance = AttendancePage(page)
+    attendance.open_reports()
+    attendance.select_other_reports()
+    attendance.click_other_reports()
+    attendance.select_general_attendance()
+    saved = attendance.download_excel()
+    print("Downloaded:", saved)
+    return saved
+
+
+def main() -> int:
+    """Download the report, then load that same file into the database.
+
+    The database is checked first, so a missing migration is reported before
+    logging in to EMIS. Browser options (HEADLESS, SLOW_MO) come from
+    ``scraper.settings``. When HEADLESS is false, blocks after loading until
+    the browser window is closed or Ctrl+C is pressed.
+
+    Returns:
+        int: Exit code. 0 if the report was downloaded and loaded; 1 if the
+        database is not migrated or the file could not be loaded.
+
+    Raises:
+        playwright.sync_api.TimeoutError / AssertionError: If the download fails.
+    """
+    db_url = load.database_url()
+    load.make_sqlite_dir(db_url)
+    try:
+        engine = load.get_engine(db_url)
+    except load.SchemaOutOfDate as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=settings.HEADLESS, slow_mo=settings.SLOW_MO)
         page = browser.new_page(no_viewport=True)
-        login = LoginPage(page)
-        login.open()
-        login.login()
-        print("Logged in:", page.url)
-
-        attendance = AttendancePage(page)
-        attendance.open_reports()
-        attendance.select_other_reports()
-        attendance.click_other_reports()
-        attendance.select_general_attendance()
-        saved = attendance.download_excel()
-        print("Downloaded:", saved)
-        print("On reports page:", page.url)
+        loaded = run_file(engine, download_report(page))
 
         if not settings.HEADLESS:
             try:
@@ -53,7 +79,8 @@ def main() -> None:
             except KeyboardInterrupt:
                 pass
         browser.close()
+    return 0 if loaded else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
