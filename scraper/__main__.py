@@ -12,6 +12,24 @@ from scraper.pages.login_page import LoginPage
 
 
 def main() -> None:
+    """Run the full scrape: launch browser, log in, download the report.
+
+    Steps: open Chromium -> log in -> go to Reports -> choose Other Reports ->
+    General Attendance -> download the Excel file into ``downloads/``.
+    Browser options (HEADLESS, SLOW_MO) come from ``scraper.settings``.
+
+    Args:
+        None.
+
+    Returns:
+        None. Prints the dashboard URL, the saved file path and the reports
+        URL to the console. When HEADLESS is false, blocks until the browser
+        window is closed or Ctrl+C is pressed.
+
+    Raises:
+        playwright.sync_api.TimeoutError / AssertionError: If any step of the
+            login or download flow fails to complete in time.
+    """
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=settings.HEADLESS, slow_mo=settings.SLOW_MO)
         page = browser.new_page(no_viewport=True)
