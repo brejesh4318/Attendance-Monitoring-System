@@ -21,6 +21,8 @@ Scrapes reports from the EMIS portal, loads them into a database, and answers qu
 
 ## Run
 
-    python -m scraper            # log in and download General Attendance
+    alembic upgrade head         # create or update the database tables
+    python -m scraper            # download General Attendance and load it into the database
+    python -m etl downloads/     # (re)load files that are already downloaded
     pytest                       # unit tests (what CI runs)
     pytest -m e2e --headed       # live login test against EMIS
