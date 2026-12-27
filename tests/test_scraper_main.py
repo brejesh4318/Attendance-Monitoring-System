@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from alembic import command
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from sqlalchemy import create_engine, func, select
 
 from etl import load
@@ -53,3 +54,53 @@ def test_unmigrated_database_stops_before_login(db_url, monkeypatch):
 
     assert scraper_main.main() == 1
     download.assert_not_called()
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    """Record the waits between tries instead of really waiting."""
+    waits: list[int] = []
+    monkeypatch.setattr(scraper_main.time, "sleep", waits.append)
+    return waits
+
+
+def test_failed_download_is_retried_then_loaded(db_url, tmp_path, monkeypatch, sleeps):
+    command.upgrade(load.alembic_config(db_url), "head")
+    path = write_report(tmp_path / "report.xlsx", [school("33110100001")])
+    failure = scraper_main.DownloadFailed("slow site")
+    monkeypatch.setattr(scraper_main, "download_report", MagicMock(side_effect=[failure, path]))
+
+    assert scraper_main.main() == 0
+    assert sleeps == [30]
+    with create_engine(db_url).connect() as conn:
+        assert conn.scalars(select(load.etl_runs.c.status)).all() == ["ok"]
+
+
+def test_every_try_failing_is_recorded_once(db_url, monkeypatch, sleeps):
+    command.upgrade(load.alembic_config(db_url), "head")
+    download = MagicMock(side_effect=scraper_main.DownloadFailed("slow site"))
+    monkeypatch.setattr(scraper_main, "download_report", download)
+
+    assert scraper_main.main() == 1
+    assert download.call_count == 3
+    assert sleeps == [30, 120]
+    with create_engine(db_url).connect() as conn:
+        run = conn.execute(select(load.etl_runs)).one()
+    assert (run.status, run.error) == ("failed", "slow site")
+
+
+def test_failed_login_is_not_retried_and_hides_password(db_url, monkeypatch, sleeps, capsys):
+    command.upgrade(load.alembic_config(db_url), "head")
+    login = MagicMock()
+    login.login.side_effect = PlaywrightTimeout('Timeout 30000ms exceeded.\n  - fill("s3cret")')
+    monkeypatch.setattr(scraper_main, "LoginPage", lambda page: login)
+    monkeypatch.setattr(scraper_main, "AttendancePage", MagicMock())
+
+    assert scraper_main.main() == 1
+    login.login.assert_called_once()
+    assert sleeps == []
+    with create_engine(db_url).connect() as conn:
+        error = conn.scalar(select(load.etl_runs.c.error))
+    assert "step 'log in' failed" in error
+    assert "Timeout 30000ms exceeded." in error
+    assert "s3cret" not in error + "".join(capsys.readouterr())
